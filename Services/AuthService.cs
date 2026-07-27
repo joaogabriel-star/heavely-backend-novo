@@ -377,22 +377,29 @@ public class AuthService : IAuthService
             ?? throw new InvalidOperationException("Configuração 'App:FrontendUrl' não foi definida.");
         var fromEmail = _configuration["SendGrid:FromEmail"]
             ?? throw new InvalidOperationException("Configuração 'SendGrid:FromEmail' não foi definida.");
-        var fromName = _configuration["SendGrid:FromName"] ?? "Heavely";
+        var fromName = _configuration["SendGrid:FromName"] ?? "Heavenly";
 
         var link = $"{frontendUrl.TrimEnd('/')}/redefinir-senha/{tokenCru}";
 
         var from = new EmailAddress(fromEmail, fromName);
         var to = new EmailAddress(usuario.Email, usuario.NomeCompleto);
+
+        var conteudoTexto =
+            $"Recebemos um pedido de redefinição de senha para sua conta Heavely.\n\n" +
+            $"Acesse o link abaixo pra definir uma nova senha (válido por 1 hora):\n{link}\n\n" +
+            $"Se você não pediu isso, pode ignorar este email.";
+
+        var conteudoHtml = MontarEmailHtml(
+            "Recuperar senha — Heavely",
+            "Recebemos um pedido de redefinição de senha para sua conta Heavely.",
+            MontarConteudoResetSenha(link),
+            ObterUrlLogo());
+
         var mensagem = MailHelper.CreateSingleEmail(
             from, to,
             "Recuperação de senha — Heavely",
-            $"Recebemos um pedido de redefinição de senha para sua conta Heavely.\n\n" +
-            $"Acesse o link abaixo pra definir uma nova senha (válido por 1 hora):\n{link}\n\n" +
-            $"Se você não pediu isso, pode ignorar este email.",
-            $"<p>Recebemos um pedido de redefinição de senha para sua conta Heavely.</p>" +
-            $"<p><a href=\"{link}\">Clique aqui para definir uma nova senha</a> (link válido por 1 hora).</p>" +
-            $"<p>Se você não pediu isso, pode ignorar este email.</p>"
-        );
+            conteudoTexto,
+            conteudoHtml);
 
         var resposta = await _sendGridClient.SendEmailAsync(mensagem);
         if ((int)resposta.StatusCode >= 400)
@@ -499,6 +506,33 @@ public class AuthService : IAuthService
 <td align=""center"" style=""padding:28px 32px 8px 32px;"">
 <p style=""margin:0 0 16px 0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:{CorTextoSecundario};"">Olá, {nomeCompleto}! Recebemos seu cadastro como <strong style=""color:#ffffff;"">{nomePerfil}</strong> no programa Heavenly.</p>
 <p style=""margin:0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:{CorTextoSecundario};"">Seu cadastro está <strong style=""color:#ffffff;"">em análise pela coordenação</strong> — ainda não é uma aprovação automática. Assim que ele for avaliado, você vai receber um retorno e poderá acessar sua conta normalmente. Não é necessário fazer nada além de aguardar.</p>
+</td>
+</tr>";
+
+    private static string MontarConteudoResetSenha(string link) => $@"<tr>
+<td align=""center"" style=""padding:0 32px 8px 32px;"">
+<span style=""font-family:Arial,Helvetica,sans-serif;font-size:20px;font-weight:bold;letter-spacing:1px;color:#ffffff;"">RECUPERAR SENHA</span>
+</td>
+</tr>
+<tr>
+<td align=""center"" style=""padding:24px 32px 0 32px;"">
+<p style=""margin:0 0 16px 0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:{CorTextoSecundario};"">Recebemos um pedido de redefinição de senha para sua conta Heavely.</p>
+<p style=""margin:0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:{CorTextoSecundario};"">Clique no botão abaixo para definir uma nova senha. O link é válido por <strong style=""color:#ffffff;"">1 hora</strong>.</p>
+</td>
+</tr>
+<tr>
+<td align=""center"" style=""padding:28px 32px 8px 32px;"">
+<a href=""{link}"" style=""display:inline-block;background-color:{CorAcentoVermelho};color:#ffffff;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;text-decoration:none;padding:14px 36px;border-radius:4px;"">Definir nova senha</a>
+</td>
+</tr>
+<tr>
+<td align=""center"" style=""padding:4px 32px 8px 32px;"">
+<p style=""margin:0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.5;color:{CorTextoTerciario};word-break:break-all;"">Ou copie e cole este link no navegador:<br><a href=""{link}"" style=""color:{CorTextoTerciario};"">{link}</a></p>
+</td>
+</tr>
+<tr>
+<td align=""center"" style=""padding:24px 32px 8px 32px;"">
+<p style=""margin:0;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:bold;line-height:1.6;color:#ffffff;"">⚠️ Se você não pediu isso, pode ignorar este email!</p>
 </td>
 </tr>";
 
