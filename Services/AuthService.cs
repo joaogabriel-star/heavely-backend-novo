@@ -80,7 +80,7 @@ public class AuthService : IAuthService
             IdUsuario = usuario.IdUsuario,
             EscolaridadeNivel = dto.EscolaridadeNivel,
             EscolaridadeStatus = dto.EscolaridadeStatus,
-            CursoFormacao = dto.InstituicaoEnsino, 
+            CursoFormacao = dto.InstituicaoEnsino,
             MateriasFacilidade = dto.MateriasFacilidade,
             NivelIngles = dto.NivelIngles,
             NivelEspanhol = dto.NivelEspanhol,
@@ -91,6 +91,17 @@ public class AuthService : IAuthService
         await _context.SaveChangesAsync();
 
         var nomePerfil = dto.PossuiCertificadoLedor ? "Ledor" : "Fiscal";
+
+        // Falha no envio do email não pode derrubar um cadastro que já foi
+        // salvo no banco — só loga, igual ao padrão usado no fluxo de reset.
+        try
+        {
+            await EnviarEmailBoasVindasAsync(usuario, nomePerfil);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"[CadastroLedorFiscal] Falha ao enviar email de boas-vindas: {ex.Message}");
+        }
 
         return new AuthRespostaDTO
         {
@@ -390,6 +401,106 @@ public class AuthService : IAuthService
             throw new Exception($"Falha ao enviar email de recuperação (SendGrid {resposta.StatusCode}): {corpo}");
         }
     }
+
+    private async Task EnviarEmailBoasVindasAsync(Usuario usuario, string nomePerfil)
+    {
+        var fromEmail = _configuration["SendGrid:FromEmail"]
+            ?? throw new InvalidOperationException("Configuração 'SendGrid:FromEmail' não foi definida.");
+        var fromName = _configuration["SendGrid:FromName"] ?? "Heavenly";
+
+        var from = new EmailAddress(fromEmail, fromName);
+        var to = new EmailAddress(usuario.Email, usuario.NomeCompleto);
+
+        var conteudoTexto =
+            $"Olá, {usuario.NomeCompleto}!\n\n" +
+            $"Recebemos seu cadastro como {nomePerfil} no programa Heavenly.\n\n" +
+            $"Seu cadastro está em análise pela coordenação — ainda não é uma aprovação automática. " +
+            $"Assim que ele for avaliado, você vai receber um retorno e poderá acessar sua conta normalmente.\n\n" +
+            $"Sejam bem-vindos, Ledores e Fiscais Heavenly!";
+
+        var conteudoHtml = MontarEmailHtml(
+            "Bem-vindo(a) à Heavenly",
+            "Recebemos seu cadastro — em análise pela coordenação.",
+            MontarConteudoBoasVindas(usuario.NomeCompleto, nomePerfil),
+            ObterUrlLogo());
+
+        var mensagem = MailHelper.CreateSingleEmail(
+            from, to,
+            "Bem-vindo(a) à Heavenly — cadastro recebido",
+            conteudoTexto,
+            conteudoHtml);
+
+        var resposta = await _sendGridClient.SendEmailAsync(mensagem);
+        if ((int)resposta.StatusCode >= 400)
+        {
+            var corpo = await resposta.Body.ReadAsStringAsync();
+            throw new Exception($"Falha ao enviar email de boas-vindas (SendGrid {resposta.StatusCode}): {corpo}");
+        }
+    }
+
+    // ── TEMPLATE VISUAL DOS EMAILS (marca HIS / Heavenly International School) ──
+    // Layout em tabelas + estilo inline: é o padrão mais compatível entre
+    // clientes de email (Gmail, Outlook etc. ignoram <style> e flexbox/grid).
+    private const string CorFundoNavy = "#101E40";
+    private const string CorFundoPagina = "#0B1530";
+    private const string CorAcentoVermelho = "#821B1E";
+    private const string CorTextoSecundario = "#c7cce0";
+    private const string CorTextoTerciario = "#8b93ab";
+
+    private string ObterUrlLogo()
+    {
+        var backendUrl = _configuration["App:BackendUrl"]
+            ?? throw new InvalidOperationException("Configuração 'App:BackendUrl' não foi definida.");
+        return $"{backendUrl.TrimEnd('/')}/imagens/logo-heavenly-transparente.png";
+    }
+
+    private static string MontarEmailHtml(string tituloPagina, string preheader, string conteudoHtml, string logoUrl) => $@"<!DOCTYPE html>
+<html lang=""pt-BR"">
+<head>
+<meta charset=""UTF-8"">
+<meta name=""viewport"" content=""width=device-width, initial-scale=1.0"">
+<title>{tituloPagina}</title>
+</head>
+<body style=""margin:0;padding:0;background-color:{CorFundoPagina};"">
+<span style=""display:none;font-size:1px;color:{CorFundoPagina};line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;"">{preheader}</span>
+<table role=""presentation"" width=""100%"" cellpadding=""0"" cellspacing=""0"" border=""0"" style=""background-color:{CorFundoPagina};"">
+<tr>
+<td align=""center"" style=""padding:32px 16px;"">
+<table role=""presentation"" width=""100%"" cellpadding=""0"" cellspacing=""0"" border=""0"" style=""max-width:600px;background-color:{CorFundoNavy};border-radius:8px;"">
+<tr>
+<td align=""center"" style=""padding:40px 32px 8px 32px;"">
+<span style=""font-family:Georgia,'Times New Roman',serif;font-size:32px;font-weight:bold;letter-spacing:6px;color:#ffffff;"">H<span style=""color:{CorAcentoVermelho};""> • </span>I<span style=""color:{CorAcentoVermelho};""> • </span>S</span>
+</td>
+</tr>
+{conteudoHtml}
+<tr>
+<td align=""center"" style=""padding:24px 32px 40px 32px;border-top:1px solid rgba(255,255,255,0.08);"">
+<img src=""{logoUrl}"" width=""180"" alt=""Heavenly International School"" style=""display:block;max-width:180px;height:auto;margin-top:16px;border:0;"">
+</td>
+</tr>
+</table>
+</td>
+</tr>
+</table>
+</body>
+</html>";
+
+    private static string MontarConteudoBoasVindas(string nomeCompleto, string nomePerfil) => $@"<tr>
+<td align=""center"" style=""padding:0 32px;"">
+<span style=""font-family:'Brush Script MT','Segoe Script',cursive;font-size:44px;color:{CorAcentoVermelho};font-style:italic;"">Welcome</span>
+</td>
+</tr>
+<tr>
+<td align=""center"" style=""padding:8px 32px 0 32px;"">
+<p style=""margin:0;font-family:Georgia,'Times New Roman',serif;font-size:24px;line-height:1.4;color:#ffffff;font-weight:bold;"">Sejam Bem-Vindos<br>Ledores e Fiscais<br>Heavenly</p>
+</td>
+</tr>
+<tr>
+<td align=""center"" style=""padding:28px 32px 8px 32px;"">
+<p style=""margin:0 0 16px 0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:{CorTextoSecundario};"">Olá, {nomeCompleto}! Recebemos seu cadastro como <strong style=""color:#ffffff;"">{nomePerfil}</strong> no programa Heavenly.</p>
+<p style=""margin:0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:{CorTextoSecundario};"">Seu cadastro está <strong style=""color:#ffffff;"">em análise pela coordenação</strong> — ainda não é uma aprovação automática. Assim que ele for avaliado, você vai receber um retorno e poderá acessar sua conta normalmente. Não é necessário fazer nada além de aguardar.</p>
+</td>
+</tr>";
 
     private async Task<string> UploadArquivoAsync(IFormFile arquivo)
     {

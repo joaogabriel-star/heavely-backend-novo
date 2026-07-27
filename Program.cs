@@ -85,6 +85,8 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+app.UseStaticFiles(); // serve wwwroot/imagens (ex.: logo usada nos emails de boas-vindas/recuperação de senha)
+
 app.UseCors("PermitirOrigensConfiguradas");
 app.UseAuthentication();
 app.UseAuthorization();
