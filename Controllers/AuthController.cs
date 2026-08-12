@@ -24,6 +24,7 @@ public class AuthController : ControllerBase
         }
         catch (Exception ex)
         {
+            Console.Error.WriteLine($"[Cadastro] Falha ao salvar: {ex}");
             return BadRequest(new { mensagem = ex.Message });
         }
     }

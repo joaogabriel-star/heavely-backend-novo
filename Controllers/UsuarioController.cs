@@ -145,6 +145,7 @@ public class UsuarioController : ControllerBase
         }
         catch (Exception ex)
         {
+            Console.Error.WriteLine($"[Aprovar] Falha ao aprovar usuário {id}: {ex}");
             return BadRequest(new { mensagem = ex.Message });
         }
     }
