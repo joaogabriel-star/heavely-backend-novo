@@ -32,7 +32,8 @@ Crie o `appsettings.Development.json` (não versionado) com:
 | `Jwt:ExpiracaoHoras` | Validade do token |
 | `Ponto:QrSecret` | Segredo usado no token do QR Code |
 | `Cloudinary:CloudName`, `ApiKey`, `ApiSecret` | Upload de documentos |
-| `SendGrid:ApiKey` | Envio de e-mails |
+| `SendGrid:ApiKey`, `FromEmail`, `FromName` | Envio de e-mails |
+| `App:FrontendUrl`, `App:BackendUrl` | Endereços usados nos e-mails |
 
 ```bash
 dotnet run
