@@ -110,8 +110,38 @@ public class AuthService : IAuthService
             Email = usuario.Email,
             Perfil = nomePerfil,
             StatusConta = usuario.StatusConta,
-            Token = string.Empty // 👈 NINGUÉM ENTRA SEM APROVAÇÃO DO COORDENADOR!
+            Token = string.Empty, // 👈 NINGUÉM ENTRA SEM APROVAÇÃO DO COORDENADOR!
+            UploadToken = GerarTokenUpload(usuario.IdUsuario)
         };
+    }
+
+    // ── TOKEN DE UPLOAD ───────────────────────────────────────────────────
+    // Não é um JWT de propósito: assim não é aceito em nenhuma rota [Authorize].
+    private string GerarTokenUpload(int idUsuario)
+    {
+        var expira = DateTimeOffset.UtcNow.AddMinutes(30).ToUnixTimeSeconds();
+        return $"{expira}.{AssinarUpload(idUsuario, expira)}";
+    }
+
+    public bool ValidarTokenUpload(int idUsuario, string? token)
+    {
+        var partes = token?.Split('.');
+        if (partes is not { Length: 2 } || !long.TryParse(partes[0], out var expira))
+            return false;
+
+        if (DateTimeOffset.UtcNow.ToUnixTimeSeconds() > expira)
+            return false;
+
+        return CryptographicOperations.FixedTimeEquals(
+            Encoding.UTF8.GetBytes(AssinarUpload(idUsuario, expira)),
+            Encoding.UTF8.GetBytes(partes[1]));
+    }
+
+    private string AssinarUpload(int idUsuario, long expira)
+    {
+        var chave = Encoding.UTF8.GetBytes(_configuration["Jwt:Key"]!);
+        var dados = Encoding.UTF8.GetBytes($"upload-documentos:{idUsuario}:{expira}");
+        return Convert.ToHexString(HMACSHA256.HashData(chave, dados));
     }
 
     public async Task<AuthRespostaDTO> CadastrarAdminAsync(CadastroAdminDTO dto)

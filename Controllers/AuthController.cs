@@ -47,8 +47,15 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("cadastro/{idUsuario}/documentos")]
-    public async Task<IActionResult> EnviarDocumentos(int idUsuario, [FromForm] EnviarDocumentosDTO dto)
+    public async Task<IActionResult> EnviarDocumentos(
+        int idUsuario,
+        [FromForm] EnviarDocumentosDTO dto,
+        [FromHeader(Name = "X-Upload-Token")] string? uploadToken)
     {
+        // Só quem acabou de fazer este cadastro pode enviar os documentos dele
+        if (!_authService.ValidarTokenUpload(idUsuario, uploadToken))
+            return Unauthorized(new { mensagem = "Envio não autorizado ou expirado." });
+
         try
         {
             var resultado = await _authService.EnviarDocumentosAsync(idUsuario, dto);

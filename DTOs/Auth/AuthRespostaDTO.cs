@@ -8,4 +8,6 @@ public class AuthRespostaDTO
     public string Perfil { get; set; } = string.Empty;
     public string StatusConta { get; set; } = string.Empty;
     public string Token { get; set; } = string.Empty;
+    // Preenchido só no cadastro de Ledor/Fiscal; serve apenas para enviar os documentos
+    public string? UploadToken { get; set; }
 }
